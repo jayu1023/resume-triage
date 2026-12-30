@@ -9,6 +9,8 @@ ADMIN_URL = os.environ.get("TEST_ADMIN_URL", "postgresql://triage:triage@localho
 TEST_DB = "triage_test"
 os.environ["DATABASE_URL"] = ADMIN_URL.rsplit("/", 1)[0] + f"/{TEST_DB}"
 os.environ["ENCRYPTION_KEY"] = Fernet.generate_key().decode()
+os.environ["GEMINI_API_KEY"] = ""  # tests never call the real API
+os.environ["RECRUITER_TOKEN"] = "test-token"
 
 
 @pytest.fixture(scope="session")
@@ -40,7 +42,7 @@ def clean(client):
     from app import db
 
     with db.pool.connection() as connection:
-        connection.execute("TRUNCATE job_descriptions, documents CASCADE")
+        connection.execute("TRUNCATE job_descriptions, documents, ai_cache, ai_calls CASCADE")
 
 
 @pytest.fixture

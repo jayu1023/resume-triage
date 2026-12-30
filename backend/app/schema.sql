@@ -97,6 +97,7 @@ CREATE TABLE IF NOT EXISTS scores (
     id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     application_id  uuid NOT NULL REFERENCES applications ON DELETE CASCADE,
     input_key       text NOT NULL,
+    rubric_hash     text NOT NULL,
     factors         jsonb NOT NULL,            -- per-factor scores with verified citations
     created_at      timestamptz NOT NULL DEFAULT now(),
     UNIQUE (application_id, input_key)
@@ -119,8 +120,11 @@ CREATE TABLE IF NOT EXISTS ai_calls (
     latency_ms      integer NOT NULL,
     input_tokens    integer,
     output_tokens   integer,
+    retry_at        timestamptz,               -- set by a 429: no call to this model before then
     created_at      timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE INDEX IF NOT EXISTS ai_calls_recent_idx ON ai_calls (model, created_at);
 
 CREATE TABLE IF NOT EXISTS identity_reveals (
     id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

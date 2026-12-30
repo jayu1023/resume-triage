@@ -6,24 +6,18 @@ from collections.abc import Callable
 
 from psycopg.types.json import Jsonb
 
-from . import db, parse, redact
+from . import db, evaluate, parse, redact
+from .ai import Defer, PermanentError  # noqa: F401  (the worker reads them from here)
 from .crypto import decrypt, encrypt
 
 
-class PermanentError(Exception):
-    """Retrying cannot help. The message is shown to the recruiter, so it must hold no PII."""
-
-
-class Defer(Exception):
-    """Not a failure: try again after `seconds`. Used for rate limits."""
-
-    def __init__(self, seconds: float):
-        super().__init__(f"deferred for {seconds}s")
-        self.seconds = seconds
-
-
 def process(application: dict, set_stage: Callable[[str], None]) -> None:
-    redacted_document(application["document_id"], job_settings(application["jd_id"]), set_stage)
+    job = job_settings(application["jd_id"])
+    safe = redacted_document(application["document_id"], job, set_stage)
+    set_stage("extract")
+    extraction = evaluate.extract(safe, application["id"])
+    set_stage("score")
+    evaluate.score(application, job, safe, extraction)
 
 
 def job_settings(jd_id) -> dict:
@@ -31,11 +25,19 @@ def job_settings(jd_id) -> dict:
         return conn.execute("SELECT * FROM job_descriptions WHERE id = %s", (jd_id,)).fetchone()
 
 
+def _mask_options(job: dict) -> dict:
+    return {k: job[k] for k in ("mask_institutions", "mask_graduation_year")}
+
+
+def redaction_key(job: dict) -> str:
+    config = json.dumps([parse.VERSION, redact.VERSION, _mask_options(job)], sort_keys=True)
+    return hashlib.sha256(config.encode()).hexdigest()
+
+
 def redacted_document(document_id, job: dict, set_stage: Callable[[str], None]) -> dict:
     """The only path to text that may be sent to an AI. Raises if the leak check found anything."""
-    options = {k: job[k] for k in ("mask_institutions", "mask_graduation_year")}
-    config = json.dumps([parse.VERSION, redact.VERSION, options], sort_keys=True)
-    key = (document_id, hashlib.sha256(config.encode()).hexdigest())
+    options = _mask_options(job)
+    key = (document_id, redaction_key(job))
     select = "SELECT id, blocks, leaks FROM redacted_documents WHERE document_id = %s AND config_hash = %s"
     with db.pool.connection() as conn:
         row = conn.execute(select, key).fetchone()

@@ -1,13 +1,19 @@
 #!/bin/sh
-# Create .env with a fresh encryption key. Never overwrites an existing .env.
+# Create .env, or add secrets that are missing from it. Never changes a value that is already set.
 set -eu
 cd "$(dirname "$0")/.."
-if [ -e .env ]; then
-    echo ".env already exists, leaving it unchanged"
-    exit 0
-fi
 umask 077
+[ -e .env ] || cp .env.example .env
+chmod 600 .env
+
+add() {
+    grep -q "^$1=." .env && return
+    grep -v "^$1=" .env > .env.new || true
+    printf '%s=%s\n' "$1" "$2" >> .env.new
+    mv .env.new .env
+    echo "added $1"
+}
 # A Fernet key is 32 random bytes in URL-safe base64.
-key=$(openssl rand -base64 32 | tr '+/' '-_')
-sed "s|^ENCRYPTION_KEY=.*|ENCRYPTION_KEY=$key|" .env.example > .env
-echo "created .env"
+add ENCRYPTION_KEY "$(openssl rand -base64 32 | tr '+/' '-_')"
+add RECRUITER_TOKEN "$(openssl rand -hex 16)"
+echo ".env is ready"

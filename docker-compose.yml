@@ -22,6 +22,11 @@ services:
     environment:
       DATABASE_URL: postgresql://triage:triage@db:5432/triage
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?run scripts/setup.sh first}
+      RECRUITER_TOKEN: ${RECRUITER_TOKEN:?run scripts/setup.sh first}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODELS: ${GEMINI_MODELS:-gemini-3.1-flash-lite,gemini-3.5-flash-lite}
+      REQUESTS_PER_MINUTE: ${REQUESTS_PER_MINUTE:-15}
+      REQUESTS_PER_DAY: ${REQUESTS_PER_DAY:-500}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -41,6 +46,15 @@ services:
     healthcheck:
       disable: true
     stop_grace_period: 30s
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   db_data:
