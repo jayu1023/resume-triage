@@ -19,7 +19,7 @@ pool = ConnectionPool(
 
 
 def init_schema() -> None:
-    # ponytail: CREATE IF NOT EXISTS cannot alter tables; use Alembic once real data must survive changes
+    # CREATE IF NOT EXISTS cannot alter tables; use Alembic once real data must survive changes
     with pool.connection() as conn:
         conn.execute("SELECT pg_advisory_xact_lock(%s)", (_SCHEMA_LOCK,))
         conn.execute(SCHEMA.read_text())

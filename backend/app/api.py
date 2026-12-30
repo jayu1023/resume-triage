@@ -93,7 +93,7 @@ def retry_batch(progress: dict = Depends(_progress)) -> dict[str, int]:
 async def batch_events(
     batch_id: UUID, progress: dict = Depends(_progress)
 ) -> AsyncIterable[ServerSentEvent]:
-    # ponytail: polls twice a second per open page; use LISTEN/NOTIFY if many people watch
+    # Polls twice a second per open page; use LISTEN/NOTIFY if many people watch
     sent = None
     while progress:
         if progress != sent:

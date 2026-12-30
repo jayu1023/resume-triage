@@ -11,9 +11,3 @@ dist/
 
 # downloaded resumes (licence not checked) and generated test files
 data/
-
-# working notes and the company's own document
-.context/
-CONTEXT_PROMPT.md
-docs/ASSIGNMENT.*
-docs/INTERVIEW_GUIDE.md
