@@ -1,0 +1,46 @@
+# Ports bind to 127.0.0.1 only: this is a local demo with a demo database password.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: triage
+      POSTGRES_PASSWORD: triage
+      POSTGRES_DB: triage
+    ports:
+      - "127.0.0.1:5433:5432"   # 5433, so a local Postgres on 5432 is not in the way
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U triage -d triage"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api: &backend
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://triage:triage@db:5432/triage
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?run scripts/setup.sh first}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    ports: []
+    healthcheck:
+      disable: true
+    stop_grace_period: 30s
+
+volumes:
+  db_data:
