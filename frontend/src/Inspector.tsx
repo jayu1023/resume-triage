@@ -13,7 +13,7 @@ export function Inspector({ id, recruiterKey, onBack, onError }: { id: string; r
   if (!data) return <p className="card">Loading…</p>;
   const card = data.scorecard, found = data.extraction;
   const where = (c: Cite) => { const b = data.blocks.find((x) => x.id === c.block); return b ? `${b.page ? `page ${b.page}, ` : ""}${b.section}` : c.block; };
-  const Proof = ({ c }: { c: Cite }) => <button className={`cite ${cite === c ? "on" : ""}`} onClick={() => setCite(c)}>“{c.quote}” <small>{where(c)}</small></button>;
+  const proof = (c: Cite, n?: number) => <Proof key={n} c={c} on={cite === c} where={where(c)} onPick={setCite} />;
   const toggle = () => attempt(call("PUT", `/candidates/${id}/shortlist`, { shortlisted: !data.shortlisted }, recruiterKey).then(() => { setIdentity(null); return load(); }));
   const download = () => attempt(call<Blob>("POST", `/candidates/${id}/original`, undefined, recruiterKey).then((blob) => {
     const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `resume.${data.blocks[0]?.page ? "pdf" : "docx"}` });
@@ -35,13 +35,13 @@ export function Inspector({ id, recruiterKey, onBack, onError }: { id: string; r
           {card && <>
             <div className="factors">{Object.entries(data.factors ?? {}).map(([f, v]) => <div key={f}><span>{FACTORS[f]}</span><b>{v}</b><meter min={0} max={100} value={v} /></div>)}</div>
             <h3>Requirements</h3>
-            {card.requirements.map((r, i) => <div key={i} className="req"><p><span className={`pill ${r.status}`}>{r.status}</span> {r.text}{!r.must_have && <small> (nice to have)</small>}</p><small>{r.reason}</small>{r.evidence.map((c, n) => <Proof key={n} c={c} />)}</div>)}
+            {card.requirements.map((r, i) => <div key={i} className="req"><p><span className={`pill ${r.status}`}>{r.status}</span> {r.text}{!r.must_have && <small> (nice to have)</small>}</p><small>{r.reason}</small>{r.evidence.map(proof)}</div>)}
             <h3>Work history <small>{data.relevant_years} relevant of {data.total_years} years</small></h3>
-            {found?.jobs.map((j, i) => <div key={i} className="req"><p>{j.title}, {j.company}</p><Proof c={j} /></div>)}
+            {found?.jobs.map((j, i) => <div key={i} className="req"><p>{j.title}, {j.company}</p>{proof(j)}</div>)}
             {card.gaps.map((g, i) => <p key={i} className="info">Gap of {g.months} months after {found?.jobs[g.after]?.company}. Shown for information, not scored.</p>)}
             {card.overlaps.map((o, i) => <p key={i} className="info">{o.months} months overlap between {o.jobs.map((n) => found?.jobs[n]?.company).join(" and ")}. Counted once.</p>)}
             {!!card.unreadable_dates.length && <p className="info">{card.unreadable_dates.length} job(s) have dates that could not be read, so they add no years.</p>}
-            <h3>Education</h3>{found?.education.length ? found.education.map((e, i) => <Proof key={i} c={e} />) : <p className="muted">None found</p>}
+            <h3>Education</h3>{found?.education.length ? found.education.map(proof) : <p className="muted">None found</p>}
             <h3>Skills</h3><div className="skills">{found?.skills.map((s, i) => <button key={i} className="pill" onClick={() => setCite(s)}>{s.name}</button>)}</div>
             <p className="muted">{(found?.rejected ?? 0) + card.rejected_quotes} AI claims rejected because their quote was not in the resume. Scored {data.history.length} time(s).</p>
           </>}
@@ -52,8 +52,12 @@ export function Inspector({ id, recruiterKey, onBack, onError }: { id: string; r
   );
 }
 
+function Proof({ c, on, where, onPick }: { c: Cite; on: boolean; where: string; onPick: (c: Cite) => void }) {
+  return <button className={`cite ${on ? "on" : ""}`} aria-pressed={on} onClick={() => onPick(c)}>“{c.quote}” <small>{where}</small></button>;
+}
+
 /** Mark the quote inside its block. If spacing differs, the whole block stays highlighted. */
-function Marked({ text, quote }: Cite & { text: string } | { text: string; quote: string }) {
+function Marked({ text, quote }: { text: string; quote: string }) {
   const at = text.toLowerCase().indexOf(quote.toLowerCase());
   return at < 0 ? <mark>{text}</mark> : <>{text.slice(0, at)}<mark>{text.slice(at, at + quote.length)}</mark>{text.slice(at + quote.length)}</>;
 }
