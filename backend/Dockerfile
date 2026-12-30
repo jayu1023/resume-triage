@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12-slim AS app
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
 
@@ -17,3 +17,13 @@ USER triage
 
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# Tests and evaluation only. Not part of the running app.
+FROM app AS eval
+USER root
+COPY requirements-dev.txt .
+RUN pip install -r requirements-dev.txt
+COPY evals/ ./evals/
+COPY tests/ ./tests/
+USER triage
+CMD ["python", "-m", "evals.run"]

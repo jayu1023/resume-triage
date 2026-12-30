@@ -18,7 +18,9 @@ services:
     restart: unless-stopped
 
   api: &backend
-    build: ./backend
+    build:
+      context: ./backend
+      target: app
     environment:
       DATABASE_URL: postgresql://triage:triage@db:5432/triage
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?run scripts/setup.sh first}
@@ -46,6 +48,24 @@ services:
     healthcheck:
       disable: true
     stop_grace_period: 30s
+
+  # docker compose run --rm eval            measures the system
+  # docker compose run --rm eval pytest -q  runs the tests
+  eval:
+    <<: *backend
+    profiles: ["eval"]
+    build:
+      context: ./backend
+      target: eval
+    environment:
+      DATABASE_URL: postgresql://triage:triage@db:5432/triage
+      TEST_ADMIN_URL: postgresql://triage:triage@db:5432/triage
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?run scripts/setup.sh first}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    ports: []
+    healthcheck:
+      disable: true
+    restart: "no"
 
   web:
     build: ./frontend
