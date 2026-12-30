@@ -21,7 +21,7 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 # Tests and evaluation only. Not part of the running app.
 FROM app AS eval
 USER root
-COPY requirements-dev.txt .
+COPY requirements-dev.txt pytest.ini ./
 RUN pip install -r requirements-dev.txt
 COPY evals/ ./evals/
 COPY tests/ ./tests/

@@ -28,20 +28,21 @@ export function NewJob({ onDone, onError, onCancel }: { onDone: (id: string) => 
   );
 }
 
-export function JobPanel({ job, onChange, onJob, onError }: { job: Job; onChange: () => void; onJob: (j: Job) => void; onError: (m: string) => void }) {
+export function JobPanel({ job, onChange, onJob, onError }: { job: Job; onChange: () => void; onJob: (part: Partial<Job>) => void; onError: (m: string) => void }) {
   const [progress, setProgress] = useState<Progress | null>(null);
-  const [batch, setBatch] = useState({ id: job.latest_batch, round: 0 });
+  const batch = job.latest_batch;
+  const [round, setRound] = useState(0); // +1 = listen again
   const [names, setNames] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!batch.id) return;
-    const events = new EventSource(`/api/batches/${batch.id}/events`); // reconnects by itself
+    if (!batch) return;
+    const events = new EventSource(`/api/batches/${batch}/events`); // reconnects by itself
     events.addEventListener("progress", (e) => { setProgress(JSON.parse((e as MessageEvent).data)); onChange(); });
     events.addEventListener("done", () => { events.close(); onChange(); });
     return () => events.close();
-  }, [batch, onChange]);
+  }, [batch, round, onChange]);
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
@@ -51,11 +52,12 @@ export function JobPanel({ job, onChange, onJob, onError }: { job: Job; onChange
     try {
       const result = await call<{ batch_id: string; rejected: { name: string; reason: string }[] }>("POST", `/jobs/${job.id}/batches`, form);
       setNames(result.rejected.map((r) => `${r.name}: ${r.reason}`));
-      setBatch((b) => ({ id: result.batch_id, round: b.round + 1 }));
+      onJob({ latest_batch: result.batch_id });
+      setRound((n) => n + 1);
     } catch (e) { onError(message(e)); } finally { setSending(false); if (picker.current) picker.current.value = ""; }
   }
   async function retry() {
-    try { await call("POST", `/batches/${batch.id}/retry`); setBatch((b) => ({ ...b, round: b.round + 1 })); } catch (e) { onError(message(e)); }
+    try { await call("POST", `/batches/${batch}/retry`); setRound((n) => n + 1); } catch (e) { onError(message(e)); }
   }
   const counts = progress?.counts;
   return (
@@ -77,8 +79,8 @@ export function JobPanel({ job, onChange, onJob, onError }: { job: Job; onChange
           {progress.done && counts.failed > 0 && <button onClick={retry}>Retry failed files</button>}
         </>}
       </section>
-      <Weights job={job} onSaved={(weights) => { onJob({ ...job, weights }); onChange(); }} onError={onError} />
-      <Rubric job={job} onSaved={(rubric) => { onJob({ ...job, rubric }); setBatch((b) => ({ ...b, round: b.round + 1 })); }} onError={onError} />
+      <Weights job={job} onSaved={(weights) => { onJob({ weights }); onChange(); }} onError={onError} />
+      <Rubric job={job} onSaved={(rubric) => { onJob({ rubric }); setRound((n) => n + 1); }} onError={onError} />
     </aside>
   );
 }
